@@ -2,6 +2,8 @@ library(data.table)
 library(dplyr)
 library(ggplot2)
 
+setwd("[PROJECT_DIR]/LBP/all_files")
+
 crosscheck_output_df <- fread("[PROJECT_DIR]/LBP/all_files/crosscheck_output_df.csv", data.table=FALSE)
 sample_metadata_df <- fread("[PROJECT_DIR]/LBP/all_files/sample_metadata_df.csv", data.table=FALSE)
 
@@ -48,13 +50,13 @@ my_plot <- ggplot(crosscheck_output_df2, aes(x=LOD_SCORE, group=EXPECTED_MATCH, 
     facet_wrap("ASSAYCOMP_SHORT", scales="free_y") +
     geom_histogram(stat="bin", binwidth=10, position="stack") +
     xlim(-50, 50)
-ggsave("~/www/LBP/LOD_histogram_zoom.png", my_plot, width=10, height=7)
+ggsave("LOD_histogram_zoom.png", my_plot, width=10, height=7)
 
 my_plot <- ggplot(crosscheck_output_df2, aes(x=LOD_SCORE, group=EXPECTED_MATCH, color=EXPECTED_MATCH, fill=EXPECTED_MATCH)) +
     facet_wrap("ASSAYCOMP_SHORT", scales="free_y") +
     scale_y_log10() + 
     geom_histogram(stat="bin", binwidth=10, position="stack") 
-ggsave("~/www/LBP/LOD_histogram_full.png", my_plot, width=10, height=7)
+ggsave("LOD_histogram_full.png", my_plot, width=10, height=7)
 
 my_plot <- ggplot(crosscheck_output_df2, aes(x=MIN_N_READS/1e6, y=LOD_SCORE, color=EXPECTED_MATCH)) +
     facet_wrap("ASSAYCOMP_SHORT") +
@@ -63,7 +65,7 @@ my_plot <- ggplot(crosscheck_output_df2, aes(x=MIN_N_READS/1e6, y=LOD_SCORE, col
          x = "Number of Reads (lesser of two samples, in millions)",
          y = "LOD Score") +
     theme(plot.title = element_text(hjust = 0.5))
-ggsave("~/www/LBP/LOD_vs_read_count_facet_by_comp_type.png", my_plot, width=10, height=7)
+ggsave("LOD_vs_read_count_facet_by_comp_type.png", my_plot, width=10, height=7)
 
 thresholds <- seq.int(-20,20,1)
 counts <- integer(length=length(thresholds))
@@ -76,4 +78,4 @@ data_df <- data.frame(LOD_SCORE=thresholds, counts=counts)
 my_plot <- ggplot(data_df, aes(x=LOD_SCORE, y=counts)) +
     geom_point() +
     theme_bw() 
-ggsave("~/www/LBP/LOD_cdf.png", my_plot, width=10, height=7)
+ggsave("LOD_cdf.png", my_plot, width=10, height=7)
