@@ -1,1 +1,1 @@
-# Code for creating figure plots for *Deng et al. 2026*
+# Code for creating figure plots for *Thompson, Deng et al. 2026*

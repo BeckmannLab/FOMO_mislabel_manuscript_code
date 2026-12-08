@@ -1,9 +1,9 @@
-# Code release for *Deng et al. 2026*
+# Code release for *Thompson, Deng, et al. 2026*
 
 This repository contains the public release of all analysis code used
-in the *Deng et al. 2026, A scalable framework for automated
-relabeling of mislabeled multi-omics samples*. It is organized into
-separate subfolders for each of several analyses.
+in the *Thompson, Deng, et al. 2026, A framework for automated
+relabeling of mislabeled samples in large multi-omics datasets*. It is
+organized into separate subfolders for each of several analyses.
 
 Note that the FOMO package itself is released in a separate
 repository.
