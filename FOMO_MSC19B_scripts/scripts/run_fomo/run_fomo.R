@@ -18,22 +18,22 @@ estimate_n_mislabels(sample_meta_table$Labeled_Sex, sample_meta_table$Genotyped_
 
 sample_meta_table %>%
     filter(!Ghost) %>%
-    split(.$SwapCat_ID) %>%
+    split(.$Label_Domain) %>%
     lapply(\(x) estimate_n_mislabels(x$Labeled_Sex, x$Genotyped_Sex, return_fraction = TRUE))
 
 sample_meta_table %>%
     filter(!Ghost) %>%
-    split(.$SwapCat_ID) %>%
+    split(.$Label_Domain) %>%
     sapply(\(x) estimate_n_mislabels(x$Labeled_Sex, x$Genotyped_Sex, return_fraction = FALSE))
 
 sample_meta_table %>%
     filter(!Ghost) %>%
-    split(.$SwapCat_ID) %>%
+    split(.$Label_Domain) %>%
     sapply(\(x) estimate_n_mislabels(x$Labeled_Sex, x$Genotyped_Sex, return_fraction = FALSE)) %>%
     sum
 
 sample_meta_table %>%
-    split(.$SwapCat_ID) %>%
+    split(.$Label_Domain) %>%
     lapply(\(x) x %$% table(Labeled_Sex, Genotyped_Sex))
 
 ## Sample stats
@@ -46,7 +46,7 @@ x <- sample_meta_table %>%
     )
 
 x <- sample_meta_table %>%
-    group_by(SwapCat_ID) %>%
+    group_by(Label_Domain) %>%
     summarise(
         n_samples = n(),
         n_subjects = length(unique(Subject_ID)),
@@ -56,7 +56,7 @@ x <- sample_meta_table %>%
 
 xg <- sample_meta_table %>%
     filter(!Ghost) %>%
-    group_by(SwapCat_ID) %>%
+    group_by(Label_Domain) %>%
     summarise(
         n_samples = n(),
         n_subjects = length(unique(Subject_ID)),
@@ -94,11 +94,22 @@ assert_that(!anyDuplicated(all_non_ghost_samples))
 lod_match_threshold <- 14.6
 
 ## Known pathological case, should be a mismatch but the LOD is
-## greater than the above threshold. Increasing threshold to reject
-## this match will break other matches, so instead we must flag one of
-## the samples as contaminated sample, since it sends the
-## contamination metric to 0.5 on the component.
-all_non_ghost_samples <- setdiff(all_non_ghost_samples, "RNA-0c028410T1_Plate_13")
+## greater than the above threshold.
+pathological_pair <- c("RNA-PICR8023T1_Plate_13", "RNA-PICR8023T1_Plate_19")
+crosscheck_results_table %>%
+    filter(
+        sampleA %in% pathological_pair,
+        sampleB %in% pathological_pair
+    )
+
+## Increasing threshold to reject this match will break other matches,
+## so instead we must flag it as a contaminated sample, since it sends
+## the contamination metric to 0.5 on the component.
+all_non_ghost_samples <- setdiff(all_non_ghost_samples, "RNA-PICR8023T1_Plate_13")
+
+crosscheck_matches_df <- crosscheck_results_table %>%
+    filter(LOD_SCORE > lod_match_threshold) %>%
+    mutate(across(starts_with("sample"), \(x) factor(x, levels = all_non_ghost_samples)))
 
 ## Verify that the pair doesn't appear in the matches df any more
 crosscheck_matches_df %>%
@@ -110,29 +121,27 @@ crosscheck_matches_df %>%
 genotype_matches_matrix <- table(crosscheck_matches_df$sampleA, crosscheck_matches_df$sampleB)
 genotype_matches_matrix <- genotype_matches_matrix | t(genotype_matches_matrix)
 
-output_dir <- "[PROJECT_DIR]/MSCBB/all_files/fomo_output"
+output_dir <- "/sc/arion/projects/mscic1/results/Charles/MSCBB/all_files/fomo_output"
 dir_create(output_dir)
 
 mislabel_solver <- MislabelSolver(
-    sample_metadata = sample_meta_table %>% select(-SwapCat_ID),
+    sample_metadata = sample_meta_table %>% select(-Label_Domain),
     genotype_matrix=genotype_matches_matrix,
-    swap_cats = sample_meta_table %>% select(Sample_ID, SwapCat_ID)
+    label_domains = sample_meta_table %>% select(Sample_ID, Label_Domain)
 )
 qs_save(mislabel_solver, path(output_dir, "solver_pre_solve.qs2"))
 
 mislabel_solver_solved <- solveEnsemble(mislabel_solver)
 qs_save(mislabel_solver_solved, path(output_dir, "solver_solved.qs2"))
 
-## Currently this actually just returns the thing instead of writing
-## it (which is arguably the correct behavior)
-summary_list <- writeOutput(mislabel_solver_solved, output_dir)
+summary_list <- collateOutput(mislabel_solver_solved)
 write.xlsx(summary_list, file = path(output_dir, "corrections_summary.xlsx"))
 
 relabel_table <- mislabel_solver_solved@.solve_state$relabel_data
 
 full_relabel_table <- relabel_table %>%
-    left_join(sample_meta_table, join_by(Init_Sample_ID == Sample_ID, Init_Subject_ID == Subject_ID, SwapCat_ID, Is_Ghost == Ghost)) %>%
-    select(-fingerprint_file, -vertex_size_scalar, -SwapCat_Shape, -Is_Anchor) %>%
+    left_join(sample_meta_table, join_by(Init_Sample_ID == Sample_ID, Init_Subject_ID == Subject_ID, Label_Domain, Is_Ghost == Ghost)) %>%
+    select(-fingerprint_file, -vertex_size_scalar, -Label_Domain_Shape, -Is_Anchor) %>%
     as_tibble
 
 relabeled_samples <- full_relabel_table %>%
@@ -142,12 +151,12 @@ unsolved_samples <- full_relabel_table %>%
     filter(!Solved)
 
 
-relabeled_samples %>% filter(SwapCat_ID == "WGS") %>%
+relabeled_samples %>% filter(Label_Domain == "WGS") %>%
     select(-Is_Ghost)
 
 x <- full_relabel_table %>%
     filter(
-        SwapCat_ID == "WGS",
+        Label_Domain == "WGS",
         Labeled_Sex != Genotyped_Sex
     )
 
